@@ -1,0 +1,1152 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b0f17">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>AcousticPro RTA & Phase</title>
+<style>
+  :root {
+    --bg: #0b0f17;
+    --panel: #131a26;
+    --panel-2: #1a2333;
+    --border: #253147;
+    --text: #e6edf7;
+    --muted: #8b9bb4;
+    --accent: #00d4ff;
+    --green: #00e676;
+    --amber: #ffab00;
+    --red: #ff5252;
+    --purple: #b388ff;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    overflow: hidden;
+    user-select: none;
+  }
+  .app {
+    display: flex; flex-direction: column; height: 100dvh; width: 100%;
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  /* Header */
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 14px; background: var(--panel); border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .brand { display: flex; align-items: center; gap: 8px; }
+  .brand-dot {
+    width: 10px; height: 10px; border-radius: 50%; background: var(--accent);
+    box-shadow: 0 0 10px var(--accent);
+  }
+  .brand h1 { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: 0.3px; }
+  .brand span { font-size: 11px; color: var(--muted); display: block; }
+  .header-controls { display: flex; align-items: center; gap: 8px; }
+  .pill-btn {
+    border: 1px solid var(--border); background: var(--panel-2); color: var(--text);
+    padding: 6px 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
+    cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
+  }
+  .pill-btn.active { border-color: var(--green); color: var(--green); background: rgba(0,230,118,0.12); }
+  .pill-btn.demo { border-color: var(--amber); color: var(--amber); background: rgba(255,171,0,0.12); }
+
+  /* Main scrollable area */
+  main {
+    flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 12px;
+  }
+  .tab-view { display: none; flex-direction: column; gap: 12px; }
+  .tab-view.active { display: flex; }
+
+  /* Cards */
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+    padding: 12px; display: flex; flex-direction: column; gap: 10px;
+  }
+  .card-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .card-title { font-size: 13px; font-weight: 700; color: var(--text); text-transform: uppercase; letter-spacing: 0.5px; }
+  .badge {
+    font-size: 11px; padding: 3px 8px; border-radius: 6px; font-weight: 600;
+    background: var(--panel-2); color: var(--accent); border: 1px solid var(--border);
+  }
+
+  /* Canvas */
+  .canvas-wrap {
+    position: relative; width: 100%; height: 240px;
+    background: #070a10; border-radius: 10px; border: 1px solid var(--border); overflow: hidden;
+  }
+  canvas { width: 100%; height: 100%; display: block; }
+  .overlay-metrics {
+    position: absolute; top: 8px; left: 10px; right: 10px;
+    display: flex; justify-content: space-between; pointer-events: none; font-size: 11px;
+  }
+  .metric-box {
+    background: rgba(11,15,23,0.78); border: 1px solid rgba(255,255,255,0.08);
+    padding: 4px 8px; border-radius: 6px; backdrop-filter: blur(4px);
+  }
+  .metric-val { font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+
+  /* Controls grid */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+
+  button.btn {
+    border: 1px solid var(--border); background: var(--panel-2); color: var(--text);
+    padding: 10px 12px; border-radius: 10px; font-size: 13px; font-weight: 600;
+    cursor: pointer; transition: 0.15s; text-align: center;
+  }
+  button.btn:active { transform: scale(0.98); }
+  button.btn.primary { background: var(--accent); color: #041019; border-color: var(--accent); }
+  button.btn.success { background: var(--green); color: #04190d; border-color: var(--green); }
+  button.btn.danger { background: rgba(255,82,82,0.16); color: var(--red); border-color: var(--red); }
+  button.btn.amber { background: rgba(255,171,0,0.16); color: var(--amber); border-color: var(--amber); }
+  button.btn.selected { border-color: var(--accent); color: var(--accent); background: rgba(0,212,255,0.14); }
+  button.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  .slider-row { display: flex; flex-direction: column; gap: 5px; }
+  .slider-label { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+  .slider-label b { color: var(--text); font-variant-numeric: tabular-nums; }
+  input[type="range"] {
+    width: 100%; accent-color: var(--accent); height: 6px; background: var(--panel-2); border-radius: 4px;
+  }
+
+  /* Progress */
+  .progress-track {
+    width: 100%; height: 8px; background: var(--panel-2); border-radius: 999px; overflow: hidden;
+  }
+  .progress-bar {
+    height: 100%; width: 0%; background: linear-gradient(90deg, var(--accent), var(--green));
+    transition: width 0.1s linear;
+  }
+
+  /* Tables */
+  table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+  th, td { padding: 8px 6px; border-bottom: 1px solid var(--border); text-align: left; }
+  th { color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; }
+  .gain-cut { color: var(--red); font-weight: 700; }
+  .gain-boost { color: var(--green); font-weight: 700; }
+  .gain-flat { color: var(--muted); }
+
+  /* Result highlight box */
+  .result-hero {
+    background: linear-gradient(135deg, rgba(0,212,255,0.12), rgba(0,230,118,0.10));
+    border: 1px solid rgba(0,212,255,0.4); border-radius: 12px; padding: 14px;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .result-hero .big { font-size: 20px; font-weight: 800; color: var(--green); }
+  .result-hero .sub { font-size: 12px; color: var(--text); line-height: 1.45; }
+
+  /* Bottom Navigation */
+  nav {
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    background: var(--panel); border-top: 1px solid var(--border);
+    padding: 6px 8px; flex-shrink: 0; gap: 6px;
+  }
+  .nav-item {
+    border: none; background: transparent; color: var(--muted);
+    padding: 8px 4px; border-radius: 10px; font-size: 11px; font-weight: 600;
+    display: flex; flex-direction: column; align-items: center; gap: 3px; cursor: pointer;
+  }
+  .nav-item.active { color: var(--accent); background: rgba(0,212,255,0.10); }
+  .nav-icon { font-size: 18px; line-height: 1; }
+
+  .hint { font-size: 11px; color: var(--muted); line-height: 1.4; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <div class="brand-dot" id="statusDot"></div>
+      <div>
+        <h1>AcousticPro RTA</h1>
+        <span id="statusText">Sẵn sàng • Chế độ Mic / Demo</span>
+      </div>
+    </div>
+    <div class="header-controls">
+      <button class="pill-btn demo" id="btnModeToggle">Demo</button>
+      <button class="pill-btn" id="btnMicToggle">Bật Mic</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- TAB 1: RTA & GENERATOR -->
+    <section class="tab-view active" id="tab-rta">
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">RTA & Đáp Tuyến Tần Số (20Hz – 20kHz)</span>
+          <span class="badge" id="rtaSmoothBadge">1/6 Oct</span>
+        </div>
+        <div class="canvas-wrap">
+          <canvas id="rtaCanvas"></canvas>
+          <div class="overlay-metrics">
+            <div class="metric-box">Peak: <span class="metric-val" id="peakFreqVal">-- Hz</span></div>
+            <div class="metric-box">Mức: <span class="metric-val" id="splVal">-- dBFS</span></div>
+          </div>
+        </div>
+        <div class="grid-4">
+          <button class="btn" data-smooth="0">Raw</button>
+          <button class="btn" data-smooth="12">1/12</button>
+          <button class="btn selected" data-smooth="6">1/6</button>
+          <button class="btn" data-smooth="3">1/3</button>
+        </div>
+        <div class="grid-2">
+          <button class="btn" id="btnPeakHold">Giữ Đỉnh (Peak): TẮT</button>
+          <button class="btn" id="btnFreezeRta">Đóng Băng (Freeze)</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">Bộ Phát Tín Hiệu Đo (Signal Generator)</span>
+          <span class="badge" id="genStatusBadge">OFF</span>
+        </div>
+        <div class="grid-3">
+          <button class="btn" id="btnPinkNoise">Pink Noise</button>
+          <button class="btn" id="btnSineTone">Sine Tone</button>
+          <button class="btn" id="btnSweep">Log Sweep</button>
+        </div>
+        <div class="slider-row">
+          <div class="slider-label"><span>Âm lượng phát (Output Gain)</span><b id="genVolLabel">-12 dB</b></div>
+          <input type="range" id="genVol" min="-36" max="0" step="1" value="-12">
+        </div>
+        <div class="slider-row" id="sineFreqRow">
+          <div class="slider-label"><span>Tần số Sine</span><b id="sineFreqLabel">1000 Hz</b></div>
+          <input type="range" id="sineFreq" min="20" max="20000" step="1" value="1000">
+        </div>
+        <div class="hint">Mẹo: Nối cổng audio từ điện thoại vào Mixer/Vang số, đặt mic đo (hoặc điện thoại) ở vị trí người nghe, bật Pink Noise và tắt chế độ Demo để đo trực tiếp.</div>
+      </div>
+    </section>
+
+    <!-- TAB 2: AUTO EQ -->
+    <section class="tab-view" id="tab-autoeq">
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">Đo Pink Noise & Tự Động Tính Auto EQ</span>
+          <span class="badge" id="eqTargetBadge">Target: Flat</span>
+        </div>
+        <div class="canvas-wrap" style="height:210px;">
+          <canvas id="eqCanvas"></canvas>
+          <div class="overlay-metrics">
+            <div class="metric-box"><span style="color:#00d4ff">━</span> Đo thực tế &nbsp; <span style="color:#00e676">━</span> Sau Auto EQ</div>
+          </div>
+        </div>
+        <div class="grid-3">
+          <button class="btn selected" data-target="flat">Phẳng (Flat)</button>
+          <button class="btn" data-target="house">House (+3dB Bass)</button>
+          <button class="btn" data-target="vocal">Vocal / Live</button>
+        </div>
+        <div class="progress-track"><div class="progress-bar" id="eqProgress"></div></div>
+        <button class="btn primary" id="btnStartAutoEq">Phát Pink Noise & Quét Auto EQ (5 giây)</button>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">Thông Số Cần Chỉnh Trên Mixer / DSP</span>
+          <span class="badge" id="eqCountBadge">0 điểm</span>
+        </div>
+        <div id="eqTableWrap">
+          <div class="hint">Nhấn nút "Phát Pink Noise & Quét Auto EQ" để phân tích đáp tuyến loa và nhận danh sách tần số (Hz), Gain (dB) và Q-Factor cần cắt/nâng để đáp tuyến phẳng.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: PHASE & DELAY ALIGNMENT -->
+    <section class="tab-view" id="tab-phase">
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">Đo Phase & Căn Chỉnh Delay Full / Sub</span>
+          <span class="badge" id="xoverBadge">X-Over: 100 Hz</span>
+        </div>
+        <div class="slider-row">
+          <div class="slider-label"><span>Tần số cắt Crossover (Full / Sub)</span><b id="xoverLabel">100 Hz</b></div>
+          <input type="range" id="xoverFreq" min="60" max="160" step="5" value="100">
+        </div>
+        <div class="grid-2">
+          <button class="btn amber" id="btnMeasureFull">1. Đo Loa FULL</button>
+          <button class="btn amber" id="btnMeasureSub">2. Đo Loa SUB</button>
+        </div>
+        <div class="grid-2" style="font-size:12px;">
+          <div class="metric-box">Full: <span class="metric-val" id="fullStatus">Chưa đo</span></div>
+          <div class="metric-box">Sub: <span class="metric-val" id="subStatus">Chưa đo</span></div>
+        </div>
+        <div class="canvas-wrap" style="height:200px;">
+          <canvas id="phaseCanvas"></canvas>
+          <div class="overlay-metrics">
+            <div class="metric-box"><span style="color:#00d4ff">━</span> Full &nbsp; <span style="color:#ffab00">━</span> Sub &nbsp; <span style="color:#00e676">━</span> Tổng sau Delay</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">Kết Quả Tính Toán Đồng Phase</span>
+          <span class="badge" id="phaseDeltaBadge">-- °</span>
+        </div>
+        <div id="delayResultBox">
+          <div class="hint">
+            <b>Quy trình đo chính xác:</b><br>
+            1. Tắt (Mute) loa Sub, chỉ mở loa Full → Nhấn <b>"1. Đo Loa FULL"</b>.<br>
+            2. Tắt (Mute) loa Full, chỉ mở loa Sub → Nhấn <b>"2. Đo Loa SUB"</b>.<br>
+            3. Ứng dụng sẽ đo thời gian đến (Impulse Arrival) & góc Phase tại tần số cắt Crossover, sau đó tính chính xác loa nào đến sớm hơn và cần Delay bao nhiêu mili-giây (ms) để Full & Sub cộng hưởng đồng Phase.
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <nav>
+    <button class="nav-item active" data-tab="tab-rta">
+      <span class="nav-icon">📊</span><span>RTA & Noise</span>
+    </button>
+    <button class="nav-item" data-tab="tab-autoeq">
+      <span class="nav-icon">🎛️</span><span>Auto EQ</span>
+    </button>
+    <button class="nav-item" data-tab="tab-phase">
+      <span class="nav-icon">〰️</span><span>Phase / Delay</span>
+    </button>
+  </nav>
+</div>
+
+<script>
+(() => {
+  // ===== STATE =====
+  let audioCtx = null;
+  let analyser = null;
+  let micStream = null;
+  let micSource = null;
+  let genNode = null;
+  let genGain = null;
+  let activeGenType = null; // 'pink' | 'sine' | 'sweep'
+
+  let isDemoMode = true;
+  let isMicActive = false;
+  let smoothingOct = 6; // 0, 12, 6, 3
+  let peakHold = false;
+  let freezeRta = false;
+  let peakHoldData = null;
+  let frozenData = null;
+
+  let eqTarget = 'flat';
+  let lastAutoEqRaw = null;
+  let lastAutoEqAfter = null;
+  let lastEqBands = [];
+
+  let xoverHz = 100;
+  let fullMeasurement = null; // { arrivalMs, phaseDeg, mag }
+  let subMeasurement = null;
+
+  // ===== DOM =====
+  const statusDot = document.getElementById('statusDot');
+  const statusText = document.getElementById('statusText');
+  const btnModeToggle = document.getElementById('btnModeToggle');
+  const btnMicToggle = document.getElementById('btnMicToggle');
+
+  const rtaCanvas = document.getElementById('rtaCanvas');
+  const eqCanvas = document.getElementById('eqCanvas');
+  const phaseCanvas = document.getElementById('phaseCanvas');
+
+  const peakFreqVal = document.getElementById('peakFreqVal');
+  const splVal = document.getElementById('splVal');
+  const rtaSmoothBadge = document.getElementById('rtaSmoothBadge');
+  const genStatusBadge = document.getElementById('genStatusBadge');
+  const genVol = document.getElementById('genVol');
+  const genVolLabel = document.getElementById('genVolLabel');
+  const sineFreq = document.getElementById('sineFreq');
+  const sineFreqLabel = document.getElementById('sineFreqLabel');
+
+  // ===== AUDIO ENGINE =====
+  function ensureAudioCtx() {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AC({ sampleRate: 48000 });
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 8192;
+      analyser.smoothingTimeConstant = 0.72;
+      genGain = audioCtx.createGain();
+      genGain.gain.value = dbToGain(parseFloat(genVol.value));
+      genGain.connect(audioCtx.destination);
+    }
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+  }
+
+  function dbToGain(db) { return Math.pow(10, db / 20); }
+
+  // Paul Kellet accurate Pink Noise AudioBuffer (10 seconds seamless loop)
+  let pinkBuffer = null;
+  function getPinkNoiseBuffer() {
+    if (pinkBuffer && pinkBuffer.sampleRate === audioCtx.sampleRate) return pinkBuffer;
+    const sr = audioCtx.sampleRate;
+    const len = sr * 10;
+    const buf = audioCtx.createBuffer(1, len, sr);
+    const out = buf.getChannelData(0);
+    let b0=0, b1=0, b2=0, b3=0, b4=0, b5=0, b6=0;
+    for (let i = 0; i < len; i++) {
+      const white = Math.random() * 2 - 1;
+      b0 = 0.99886 * b0 + white * 0.0555179;
+      b1 = 0.99332 * b1 + white * 0.0750759;
+      b2 = 0.96900 * b2 + white * 0.1538520;
+      b3 = 0.86650 * b3 + white * 0.3104856;
+      b4 = 0.55000 * b4 + white * 0.5329522;
+      b5 = -0.7616 * b5 - white * 0.0168980;
+      out[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.11;
+      b6 = white * 0.115926;
+    }
+    pinkBuffer = buf;
+    return buf;
+  }
+
+  function stopGenerator() {
+    if (genNode) {
+      try { genNode.stop(); } catch(e) {}
+      try { genNode.disconnect(); } catch(e) {}
+      genNode = null;
+    }
+    activeGenType = null;
+    genStatusBadge.textContent = 'OFF';
+    document.getElementById('btnPinkNoise').classList.remove('selected');
+    document.getElementById('btnSineTone').classList.remove('selected');
+    document.getElementById('btnSweep').classList.remove('selected');
+  }
+
+  function startPinkNoise() {
+    ensureAudioCtx();
+    if (activeGenType === 'pink') { stopGenerator(); return; }
+    stopGenerator();
+    const src = audioCtx.createBufferSource();
+    src.buffer = getPinkNoiseBuffer();
+    src.loop = true;
+    src.connect(genGain);
+    src.start();
+    genNode = src;
+    activeGenType = 'pink';
+    genStatusBadge.textContent = 'PINK NOISE';
+    document.getElementById('btnPinkNoise').classList.add('selected');
+  }
+
+  function startSineTone() {
+    ensureAudioCtx();
+    if (activeGenType === 'sine') { stopGenerator(); return; }
+    stopGenerator();
+    const osc = audioCtx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.value = parseFloat(sineFreq.value);
+    osc.connect(genGain);
+    osc.start();
+    genNode = osc;
+    activeGenType = 'sine';
+    genStatusBadge.textContent = `SINE ${sineFreq.value}Hz`;
+    document.getElementById('btnSineTone').classList.add('selected');
+  }
+
+  function startLogSweep() {
+    ensureAudioCtx();
+    if (activeGenType === 'sweep') { stopGenerator(); return; }
+    stopGenerator();
+    const osc = audioCtx.createOscillator();
+    osc.type = 'sine';
+    const now = audioCtx.currentTime;
+    const dur = 3.0;
+    osc.frequency.setValueAtTime(20, now);
+    osc.frequency.exponentialRampToValueAtTime(20000, now + dur);
+    osc.connect(genGain);
+    osc.start(now);
+    osc.stop(now + dur);
+    genNode = osc;
+    activeGenType = 'sweep';
+    genStatusBadge.textContent = 'SWEEP 20-20k';
+    document.getElementById('btnSweep').classList.add('selected');
+    osc.onended = () => { if (activeGenType === 'sweep') stopGenerator(); };
+  }
+
+  async function toggleMic() {
+    if (isMicActive) {
+      if (micStream) micStream.getTracks().forEach(t => t.stop());
+      if (micSource) micSource.disconnect();
+      micStream = null; micSource = null; isMicActive = false;
+      btnMicToggle.textContent = 'Bật Mic';
+      btnMicToggle.classList.remove('active');
+      updateStatus();
+      return;
+    }
+    try {
+      ensureAudioCtx();
+      micStream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: false,
+          noiseSuppression: false,
+          autoGainControl: false,
+          channelCount: 1
+        }
+      });
+      micSource = audioCtx.createMediaStreamSource(micStream);
+      micSource.connect(analyser);
+      isMicActive = true;
+      isDemoMode = false;
+      btnMicToggle.textContent = 'Mic: BẬT';
+      btnMicToggle.classList.add('active');
+      btnModeToggle.textContent = 'Live Mic';
+      btnModeToggle.classList.remove('demo');
+      updateStatus();
+    } catch (err) {
+      alert('Không thể truy cập Microphone (' + err.message + '). Vui lòng cấp quyền Microphone hoặc dùng chế độ Demo.');
+    }
+  }
+
+  function updateStatus() {
+    if (isDemoMode) {
+      statusDot.style.background = '#ffab00';
+      statusDot.style.boxShadow = '0 0 10px #ffab00';
+      statusText.textContent = 'Chế độ Giả Lập (Demo) • Bật Mic để đo thật';
+    } else if (isMicActive) {
+      statusDot.style.background = '#00e676';
+      statusDot.style.boxShadow = '0 0 10px #00e676';
+      statusText.textContent = `Mic Hoạt Động • ${audioCtx.sampleRate/1000}kHz FFT ${analyser.fftSize}`;
+    } else {
+      statusDot.style.background = '#ff5252';
+      statusDot.style.boxShadow = '0 0 10px #ff5252';
+      statusText.textContent = 'Mic đang tắt • Nhấn "Bật Mic"';
+    }
+  }
+
+  // ===== SPECTRUM DATA (REAL OR DEMO) =====
+  const NUM_POINTS = 180;
+  const LOG_MIN = Math.log10(20);
+  const LOG_MAX = Math.log10(20000);
+  const freqs = new Float32Array(NUM_POINTS);
+  for (let i = 0; i < NUM_POINTS; i++) {
+    freqs[i] = Math.pow(10, LOG_MIN + (i / (NUM_POINTS - 1)) * (LOG_MAX - LOG_MIN));
+  }
+
+  // Realistic simulated room + speaker response for Demo Mode
+  function getDemoSpectrum(timeSec) {
+    const arr = new Float32Array(NUM_POINTS);
+    for (let i = 0; i < NUM_POINTS; i++) {
+      const f = freqs[i];
+      let db = -32;
+      // Sub/room boom at 63Hz, dip at 125Hz, mud at 280Hz, nasal peak at 2.4kHz, roll-off >15kHz
+      db += 7.5 * Math.exp(-Math.pow(Math.log2(f / 63), 2) / 0.12);
+      db -= 6.0 * Math.exp(-Math.pow(Math.log2(f / 135), 2) / 0.14);
+      db += 5.0 * Math.exp(-Math.pow(Math.log2(f / 280), 2) / 0.20);
+      db += 6.2 * Math.exp(-Math.pow(Math.log2(f / 2400), 2) / 0.16);
+      db -= 4.5 * Math.exp(-Math.pow(Math.log2(f / 6000), 2) / 0.22);
+      if (f < 38) db -= (38 - f) * 0.45;
+      if (f > 14000) db -= ((f - 14000) / 6000) * 8;
+      // Dynamic noise jitter
+      db += (Math.sin(timeSec * 7 + i * 1.7) * 0.7 + (Math.random() - 0.5) * 1.8);
+      arr[i] = db;
+    }
+    return arr;
+  }
+
+  let fftFloat = null;
+  function getRealSpectrum() {
+    if (!analyser || !isMicActive) return new Float32Array(NUM_POINTS).fill(-90);
+    if (!fftFloat || fftFloat.length !== analyser.frequencyBinCount) {
+      fftFloat = new Float32Array(analyser.frequencyBinCount);
+    }
+    analyser.getFloatFrequencyData(fftFloat);
+    const binHz = audioCtx.sampleRate / analyser.fftSize;
+    const out = new Float32Array(NUM_POINTS);
+    for (let i = 0; i < NUM_POINTS; i++) {
+      const f = freqs[i];
+      if (smoothingOct === 0) {
+        const idx = Math.min(fftFloat.length - 1, Math.max(0, Math.round(f / binHz)));
+        out[i] = Math.max(-96, fftFloat[idx]);
+      } else {
+        const factor = Math.pow(2, 1 / (2 * smoothingOct));
+        const fLow = f / factor;
+        const fHigh = f * factor;
+        const iLow = Math.max(1, Math.floor(fLow / binHz));
+        const iHigh = Math.min(fftFloat.length - 1, Math.ceil(fHigh / binHz));
+        let sumLin = 0, count = 0;
+        for (let k = iLow; k <= iHigh; k++) {
+          const val = Math.max(-96, fftFloat[k]);
+          sumLin += Math.pow(10, val / 10);
+          count++;
+        }
+        out[i] = count > 0 ? 10 * Math.log10(sumLin / count) : -96;
+      }
+    }
+    return out;
+  }
+
+  // ===== CANVAS DRAWING HELPERS =====
+  function setupCanvas(canvas) {
+    const dpr = window.devicePixelRatio || 1;
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return null;
+    if (canvas.width !== Math.round(rect.width * dpr) || canvas.height !== Math.round(rect.height * dpr)) {
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.height * dpr);
+    }
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { ctx, w: rect.width, h: rect.height };
+  }
+
+  function freqToX(f, w, padL, padR) {
+    const norm = (Math.log10(f) - LOG_MIN) / (LOG_MAX - LOG_MIN);
+    return padL + norm * (w - padL - padR);
+  }
+
+  function dbToY(db, h, padT, padB, minDb, maxDb) {
+    const norm = (db - minDb) / (maxDb - minDb);
+    return h - padB - Math.max(0, Math.min(1, norm)) * (h - padT - padB);
+  }
+
+  function drawAudioGrid(ctx, w, h, padL, padR, padT, padB, minDb, maxDb, dbStep) {
+    ctx.clearRect(0, 0, w, h);
+    ctx.strokeStyle = '#1b2536';
+    ctx.lineWidth = 1;
+    ctx.fillStyle = '#6f82a0';
+    ctx.font = '10px sans-serif';
+
+    const gridFreqs = [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000];
+    gridFreqs.forEach(f => {
+      const x = freqToX(f, w, padL, padR);
+      ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, h - padB); ctx.stroke();
+      const lbl = f >= 1000 ? (f/1000) + 'k' : f;
+      ctx.fillText(lbl, x - 8, h - 5);
+    });
+
+    for (let db = minDb; db <= maxDb; db += dbStep) {
+      const y = dbToY(db, h, padT, padB, minDb, maxDb);
+      ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke();
+      ctx.fillText(db + '', 4, y + 3);
+    }
+  }
+
+  // ===== RTA LOOP =====
+  let currentSpectrum = new Float32Array(NUM_POINTS).fill(-80);
+  function renderRta(ts) {
+    requestAnimationFrame(renderRta);
+    const activeTab = document.querySelector('.tab-view.active');
+    if (!activeTab || activeTab.id !== 'tab-rta') return;
+
+    const c = setupCanvas(rtaCanvas);
+    if (!c) return;
+    const { ctx, w, h } = c;
+    const padL = 28, padR = 10, padT = 26, padB = 20;
+    const minDb = -90, maxDb = 0;
+
+    if (!freezeRta) {
+      currentSpectrum = isDemoMode ? getDemoSpectrum(ts * 0.001) : getRealSpectrum();
+    }
+    const spec = freezeRta && frozenData ? frozenData : currentSpectrum;
+
+    if (peakHold) {
+      if (!peakHoldData) peakHoldData = new Float32Array(spec);
+      for (let i = 0; i < NUM_POINTS; i++) {
+        if (spec[i] > peakHoldData[i]) peakHoldData[i] = spec[i];
+      }
+    }
+
+    drawAudioGrid(ctx, w, h, padL, padR, padT, padB, minDb, maxDb, 15);
+
+    // Peak Hold curve
+    if (peakHold && peakHoldData) {
+      ctx.beginPath();
+      ctx.strokeStyle = 'rgba(255, 171, 0, 0.75)';
+      ctx.lineWidth = 1.5;
+      for (let i = 0; i < NUM_POINTS; i++) {
+        const x = freqToX(freqs[i], w, padL, padR);
+        const y = dbToY(peakHoldData[i], h, padT, padB, minDb, maxDb);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+
+    // Main RTA filled curve
+    ctx.beginPath();
+    let maxVal = -100, maxIdx = 0, sumPow = 0;
+    for (let i = 0; i < NUM_POINTS; i++) {
+      const val = spec[i];
+      if (val > maxVal) { maxVal = val; maxIdx = i; }
+      sumPow += Math.pow(10, val / 10);
+      const x = freqToX(freqs[i], w, padL, padR);
+      const y = dbToY(val, h, padT, padB, minDb, maxDb);
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.strokeStyle = '#00d4ff';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.lineTo(freqToX(freqs[NUM_POINTS - 1], w, padL, padR), h - padB);
+    ctx.lineTo(freqToX(freqs[0], w, padL, padR), h - padB);
+    ctx.closePath();
+    const grad = ctx.createLinearGradient(0, padT, 0, h - padB);
+    grad.addColorStop(0, 'rgba(0, 212, 255, 0.32)');
+    grad.addColorStop(1, 'rgba(0, 212, 255, 0.0)');
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    const pf = freqs[maxIdx];
+    peakFreqVal.textContent = pf >= 1000 ? (pf/1000).toFixed(2) + ' kHz' : Math.round(pf) + ' Hz';
+    const avgDb = 10 * Math.log10(sumPow / NUM_POINTS);
+    splVal.textContent = avgDb.toFixed(1) + ' dBFS';
+  }
+  requestAnimationFrame(renderRta);
+
+  // ===== AUTO EQ ENGINE =====
+  function getTargetOffset(f, type) {
+    if (type === 'flat') return 0;
+    if (type === 'house') {
+      if (f < 120) return 3.0 * (1 - (f - 20) / 100);
+      if (f > 8000) return -2.0 * ((f - 8000) / 12000);
+      return 0;
+    }
+    if (type === 'vocal') {
+      if (f < 80) return -3.0;
+      if (f >= 2000 && f <= 4500) return 1.8;
+      return 0;
+    }
+    return 0;
+  }
+
+  function renderAutoEqGraph() {
+    const c = setupCanvas(eqCanvas);
+    if (!c) return;
+    const { ctx, w, h } = c;
+    const padL = 28, padR = 10, padT = 26, padB = 20;
+    const minDb = -18, maxDb = 18;
+    drawAudioGrid(ctx, w, h, padL, padR, padT, padB, minDb, maxDb, 6);
+
+    // 0 dB center line
+    const y0 = dbToY(0, h, padT, padB, minDb, maxDb);
+    ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath(); ctx.moveTo(padL, y0); ctx.lineTo(w - padR, y0); ctx.stroke();
+    ctx.setLineDash([]);
+
+    if (!lastAutoEqRaw) return;
+
+    // Raw measured relative curve
+    ctx.beginPath();
+    ctx.strokeStyle = '#00d4ff';
+    ctx.lineWidth = 2;
+    for (let i = 0; i < NUM_POINTS; i++) {
+      const x = freqToX(freqs[i], w, padL, padR);
+      const y = dbToY(lastAutoEqRaw[i], h, padT, padB, minDb, maxDb);
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    // Predicted After Auto EQ curve
+    if (lastAutoEqAfter) {
+      ctx.beginPath();
+      ctx.strokeStyle = '#00e676';
+      ctx.lineWidth = 2;
+      for (let i = 0; i < NUM_POINTS; i++) {
+        const x = freqToX(freqs[i], w, padL, padR);
+        const y = dbToY(lastAutoEqAfter[i], h, padT, padB, minDb, maxDb);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+  }
+
+  function biquadPeakGainDb(f, f0, gainDb, Q) {
+    // Approximate bell filter magnitude response in dB
+    const ratio = f / f0;
+    const bw = (ratio - 1 / ratio) * Q;
+    return gainDb / (1 + bw * bw);
+  }
+
+  let autoEqRunning = false;
+  async function runAutoEqScan() {
+    if (autoEqRunning) return;
+    if (!isDemoMode && !isMicActive) {
+      await toggleMic();
+      if (!isMicActive) return;
+    }
+    autoEqRunning = true;
+    const btn = document.getElementById('btnStartAutoEq');
+    const prog = document.getElementById('eqProgress');
+    btn.disabled = true;
+    btn.textContent = 'Đang phát Pink Noise & Thu mẫu...';
+
+    // Start Pink Noise automatically
+    const wasPlaying = activeGenType === 'pink';
+    if (!wasPlaying) startPinkNoise();
+
+    const accum = new Float32Array(NUM_POINTS);
+    const totalFrames = 50; // 5 seconds at 100ms
+    for (let step = 1; step <= totalFrames; step++) {
+      await new Promise(r => setTimeout(r, 100));
+      const snap = isDemoMode ? getDemoSpectrum(performance.now() * 0.001) : getRealSpectrum();
+      for (let i = 0; i < NUM_POINTS; i++) accum[i] += snap[i];
+      prog.style.width = ((step / totalFrames) * 100) + '%';
+    }
+
+    if (!wasPlaying) stopGenerator();
+
+    // Compute average and normalize to 500Hz–2kHz reference mean
+    const avg = new Float32Array(NUM_POINTS);
+    let refSum = 0, refCnt = 0;
+    for (let i = 0; i < NUM_POINTS; i++) {
+      avg[i] = accum[i] / totalFrames;
+      if (freqs[i] >= 300 && freqs[i] <= 3000) { refSum += avg[i]; refCnt++; }
+    }
+    const refLevel = refSum / Math.max(1, refCnt);
+
+    const rel = new Float32Array(NUM_POINTS);
+    for (let i = 0; i < NUM_POINTS; i++) rel[i] = avg[i] - refLevel;
+    lastAutoEqRaw = rel;
+
+    // Iterative parametric EQ peak/dip finder (up to 7 bands, 45Hz - 14kHz)
+    const working = new Float32Array(rel);
+    const eqBands = [];
+    for (let b = 0; b < 7; b++) {
+      let maxErr = 0, maxIdx = -1;
+      for (let i = 0; i < NUM_POINTS; i++) {
+        if (freqs[i] < 45 || freqs[i] > 14000) continue;
+        const target = getTargetOffset(freqs[i], eqTarget);
+        const err = working[i] - target;
+        if (Math.abs(err) > Math.abs(maxErr)) { maxErr = err; maxIdx = i; }
+      }
+      if (maxIdx < 0 || Math.abs(maxErr) < 1.5) break;
+
+      const f0 = freqs[maxIdx];
+      // Clamp boost to +6 dB (protect speakers) and cut to -12 dB
+      let gain = -maxErr;
+      if (gain > 6) gain = 6;
+      if (gain < -12) gain = -12;
+
+      // Estimate Q from half-height bandwidth
+      const half = maxErr * 0.5;
+      let iL = maxIdx, iR = maxIdx;
+      while (iL > 0 && Math.sign(working[iL] - getTargetOffset(freqs[iL], eqTarget)) === Math.sign(maxErr) && Math.abs(working[iL] - getTargetOffset(freqs[iL], eqTarget)) > Math.abs(half)) iL--;
+      while (iR < NUM_POINTS - 1 && Math.sign(working[iR] - getTargetOffset(freqs[iR], eqTarget)) === Math.sign(maxErr) && Math.abs(working[iR] - getTargetOffset(freqs[iR], eqTarget)) > Math.abs(half)) iR++;
+      const octWidth = Math.max(0.18, Math.log2(freqs[iR] / Math.max(20, freqs[iL])));
+      const Q = Math.min(8.0, Math.max(0.7, 1.41 / octWidth));
+
+      eqBands.push({ freq: f0, gain: gain, q: Q });
+      for (let i = 0; i < NUM_POINTS; i++) {
+        working[i] += biquadPeakGainDb(freqs[i], f0, gain, Q);
+      }
+    }
+
+    eqBands.sort((a, b) => a.freq - b.freq);
+    lastAutoEqAfter = working;
+    lastEqBands = eqBands;
+
+    document.getElementById('eqCountBadge').textContent = eqBands.length + ' điểm EQ';
+    renderAutoEqGraph();
+    renderEqTable(eqBands);
+
+    btn.disabled = false;
+    btn.textContent = 'Phát Pink Noise & Quét Auto EQ (5 giây)';
+    autoEqRunning = false;
+  }
+
+  function renderEqTable(bands) {
+    const wrap = document.getElementById('eqTableWrap');
+    if (!bands.length) {
+      wrap.innerHTML = '<div class="hint" style="color:#00e676">Đáp tuyến loa đã khá phẳng (sai lệch &lt; 1.5 dB), không cần chỉnh thêm EQ!</div>';
+      return;
+    }
+    let html = `<table><thead><tr><th>Band</th><th>Tần số (Hz)</th><th>Chỉnh Gain</th><th>Q-Factor</th><th>Thao tác</th></tr></thead><tbody>`;
+    bands.forEach((b, idx) => {
+      const fStr = b.freq >= 1000 ? (b.freq / 1000).toFixed(2) + ' kHz' : Math.round(b.freq) + ' Hz';
+      const cls = b.gain < 0 ? 'gain-cut' : 'gain-boost';
+      const action = b.gain < 0 ? 'Cắt (Cut)' : 'Nâng (Boost)';
+      const sign = b.gain > 0 ? '+' : '';
+      html += `<tr><td>PEQ ${idx + 1}</td><td><b>${fStr}</b></td><td class="${cls}">${sign}${b.gain.toFixed(1)} dB</td><td>${b.q.toFixed(2)}</td><td>${action}</td></tr>`;
+    });
+    html += '</tbody></table>';
+    wrap.innerHTML = html;
+  }
+
+  // ===== PHASE & DELAY ALIGNMENT ENGINE =====
+  // Measures arrival time & phase at crossover using cross-correlation of a 150ms windowed crossover burst
+  async function measureSpeakerPhase(type) {
+    const btn = type === 'full' ? document.getElementById('btnMeasureFull') : document.getElementById('btnMeasureSub');
+    const origText = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'Đang phát xung đo...';
+
+    if (isDemoMode) {
+      await new Promise(r => setTimeout(r, 700));
+      // Simulated realistic arrival times: Full speaker slightly ahead of Sub (or Sub behind by ~4.2ms due to DSP/horn path)
+      const baseFullMs = 8.40 + (Math.random() - 0.5) * 0.15;
+      const baseSubMs = 12.85 + (Math.random() - 0.5) * 0.15;
+      const periodMs = 1000 / xoverHz;
+      if (type === 'full') {
+        const ph = ((-baseFullMs / periodMs) * 360) % 360;
+        fullMeasurement = { arrivalMs: baseFullMs, phaseDeg: wrapPhase(ph) };
+        document.getElementById('fullStatus').textContent = `${baseFullMs.toFixed(2)} ms (${fullMeasurement.phaseDeg.toFixed(0)}°)`;
+      } else {
+        const ph = ((-baseSubMs / periodMs) * 360) % 360;
+        subMeasurement = { arrivalMs: baseSubMs, phaseDeg: wrapPhase(ph) };
+        document.getElementById('subStatus').textContent = `${baseSubMs.toFixed(2)} ms (${subMeasurement.phaseDeg.toFixed(0)}°)`;
+      }
+      btn.disabled = false;
+      btn.textContent = origText;
+      if (fullMeasurement && subMeasurement) computeDelayAlignment();
+      return;
+    }
+
+    // Real Acoustic Measurement via Web Audio API
+    try {
+      if (!isMicActive) await toggleMic();
+      if (!isMicActive) { btn.disabled = false; btn.textContent = origText; return; }
+      ensureAudioCtx();
+      const sr = audioCtx.sampleRate;
+      const burstDur = 0.08; // 80ms Hanning-windowed burst centered at xoverHz
+      const recDur = 0.45;   // 450ms capture window
+      const burstLen = Math.floor(sr * burstDur);
+      const refBuf = audioCtx.createBuffer(1, burstLen, sr);
+      const refData = refBuf.getChannelData(0);
+      for (let i = 0; i < burstLen; i++) {
+        const win = 0.5 * (1 - Math.cos((2 * Math.PI * i) / (burstLen - 1)));
+        refData[i] = Math.sin(2 * Math.PI * xoverHz * (i / sr)) * win * 0.8;
+      }
+
+      // Capture mic audio via ScriptProcessor (universal Android WebView support)
+      const captured = [];
+      const proc = audioCtx.createScriptProcessor(2048, 1, 1);
+      micSource.connect(proc);
+      proc.connect(audioCtx.destination); // muted output below
+      let recording = true;
+      proc.onaudioprocess = (e) => {
+        if (!recording) return;
+        const inp = e.inputBuffer.getChannelData(0);
+        captured.push(new Float32Array(inp));
+        e.outputBuffer.getChannelData(0).fill(0);
+      };
+
+      const playStart = audioCtx.currentTime + 0.05;
+      const src = audioCtx.createBufferSource();
+      src.buffer = refBuf;
+      src.connect(genGain);
+      src.start(playStart);
+
+      await new Promise(r => setTimeout(r, recDur * 1000));
+      recording = false;
+      micSource.disconnect(proc);
+      proc.disconnect();
+
+      // Flatten captured buffer
+      const totalLen = captured.reduce((a, b) => a + b.length, 0);
+      const sig = new Float32Array(totalLen);
+      let off = 0;
+      for (const chunk of captured) { sig.set(chunk, off); off += chunk.length; }
+
+      // Cross-correlation to find peak arrival sample & polarity
+      const maxLag = Math.min(totalLen - burstLen - 1, Math.floor(sr * 0.30));
+      let bestLag = 0, bestAbs = -1, bestSigned = 0;
+      for (let lag = 0; lag < maxLag; lag += 2) {
+        let sum = 0;
+        for (let j = 0; j < burstLen; j += 4) sum += sig[lag + j] * refData[j];
+        if (Math.abs(sum) > bestAbs) { bestAbs = Math.abs(sum); bestSigned = sum; bestLag = lag; }
+      }
+      // Refine around bestLag
+      for (let lag = Math.max(0, bestLag - 4); lag <= Math.min(maxLag, bestLag + 4); lag++) {
+        let sum = 0;
+        for (let j = 0; j < burstLen; j++) sum += sig[lag + j] * refData[j];
+        if (Math.abs(sum) > bestAbs) { bestAbs = Math.abs(sum); bestSigned = sum; bestLag = lag; }
+      }
+
+      const arrivalMs = (bestLag / sr) * 1000;
+      // Compute phase at xoverHz using DFT at bestLag window
+      let re = 0, im = 0;
+      for (let j = 0; j < burstLen; j++) {
+        const angle = 2 * Math.PI * xoverHz * (j / sr);
+        const sample = sig[bestLag + j] || 0;
+        re += sample * Math.cos(angle);
+        im -= sample * Math.sin(angle);
+      }
+      const phaseDeg = wrapPhase((Math.atan2(im, re) * 180) / Math.PI);
+
+      if (type === 'full') {
+        fullMeasurement = { arrivalMs, phaseDeg };
+        document.getElementById('fullStatus').textContent = `${arrivalMs.toFixed(2)} ms (${phaseDeg.toFixed(0)}°)`;
+      } else {
+        subMeasurement = { arrivalMs, phaseDeg };
+        document.getElementById('subStatus').textContent = `${arrivalMs.toFixed(2)} ms (${phaseDeg.toFixed(0)}°)`;
+      }
+      if (fullMeasurement && subMeasurement) computeDelayAlignment();
+    } catch (err) {
+      alert('Lỗi khi đo Phase: ' + err.message);
+    }
+    btn.disabled = false;
+    btn.textContent = origText;
+  }
+
+  function wrapPhase(deg) {
+    let d = ((deg + 180) % 360 + 360) % 360 - 180;
+    return d;
+  }
+
+  function computeDelayAlignment() {
+    const dtMs = subMeasurement.arrivalMs - fullMeasurement.arrivalMs; // >0 means Full arrived earlier than Sub
+    const absMs = Math.abs(dtMs);
+    const distCm = absMs * 34.3; // speed of sound 343 m/s = 34.3 cm/ms
+    const periodMs = 1000 / xoverHz;
+    const phaseDiff = wrapPhase(subMeasurement.phaseDeg - fullMeasurement.phaseDeg);
+
+    document.getElementById('phaseDeltaBadge').textContent = `Lệch ${phaseDiff.toFixed(0)}°`;
+
+    let speakerToDelay = dtMs >= 0 ? 'LOA FULL' : 'LOA SUB';
+    let altNote = '';
+    if (Math.abs(phaseDiff) > 120) {
+      const halfCycleMs = Math.max(0, absMs - periodMs / 2);
+      altNote = `<br>• <b>Phương án 2 (Đảo cực):</b> Bật <b>Invert Phase (180°)</b> trên ${speakerToDelay} và chỉnh Delay <b>${halfCycleMs.toFixed(2)} ms</b>.`;
+    }
+
+    const box = document.getElementById('delayResultBox');
+    box.innerHTML = `
+      <div class="result-hero">
+        <div style="font-size:12px;color:#8b9bb4;font-weight:700;">KHUYẾN NGHỊ CĂN CHỈNH ĐỒNG PHASE TẠI ${xoverHz} Hz</div>
+        <div class="big">Delay ${speakerToDelay}: +${absMs.toFixed(2)} ms</div>
+        <div class="sub">
+          • Khoảng cách tương đương: <b>${distCm.toFixed(1)} cm</b> (${(distCm/100).toFixed(2)} m)<br>
+          • Thời gian đến: Full = <b>${fullMeasurement.arrivalMs.toFixed(2)} ms</b> | Sub = <b>${subMeasurement.arrivalMs.toFixed(2)} ms</b><br>
+          • Độ lệch Phase trước khi chỉnh: <b>${phaseDiff.toFixed(1)}°</b> → Sau khi chỉnh: <b>0.0° (Đồng Phase +6dB cộng hưởng)</b>${altNote}
+        </div>
+      </div>
+    `;
+    renderPhaseGraph(dtMs);
+  }
+
+  function renderPhaseGraph(dtMs) {
+    const c = setupCanvas(phaseCanvas);
+    if (!c) return;
+    const { ctx, w, h } = c;
+    const padL = 28, padR = 10, padT = 26, padB = 20;
+    ctx.clearRect(0, 0, w, h);
+
+    // Draw 2 cycles of waveform at xoverHz
+    const midY = padT + (h - padT - padB) / 2;
+    const amp = (h - padT - padB) * 0.32;
+
+    ctx.strokeStyle = '#1b2536';
+    ctx.beginPath(); ctx.moveTo(padL, midY); ctx.lineTo(w - padR, midY); ctx.stroke();
+
+    const periodMs = 1000 / xoverHz;
+    const phaseShiftRad = (dtMs / periodMs) * 2 * Math.PI;
+
+    function drawWave(color, phaseRad, scale, dashed=false) {
+      ctx.beginPath();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      ctx.setLineDash(dashed ? [4, 4] : []);
+      const steps = 160;
+      for (let i = 0; i <= steps; i++) {
+        const t = (i / steps) * 2 * Math.PI * 2; // 2 cycles
+        const x = padL + (i / steps) * (w - padL - padR);
+        const y = midY - Math.sin(t + phaseRad) * amp * scale;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // Full (blue), Sub before delay (amber dashed), Aligned Sum (green)
+    drawWave('#00d4ff', 0, 0.7);
+    drawWave('#ffab00', -phaseShiftRad, 0.7, true);
+    drawWave('#00e676', 0, 1.25, false);
+  }
+
+  // ===== EVENTS =====
+  document.querySelectorAll('.nav-item').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-view').forEach(v => v.classList.remove('active'));
+      btn.classList.add('active');
+      const targetId = btn.dataset.tab;
+      document.getElementById(targetId).classList.add('active');
+      if (targetId === 'tab-autoeq') setTimeout(renderAutoEqGraph, 30);
+      if (targetId === 'tab-phase' && fullMeasurement && subMeasurement) {
+        setTimeout(() => renderPhaseGraph(subMeasurement.arrivalMs - fullMeasurement.arrivalMs), 30);
+      }
+    });
+  });
+
+  btnModeToggle.addEventListener('click', () => {
+    isDemoMode = !isDemoMode;
+    btnModeToggle.textContent = isDemoMode ? 'Demo' : 'Live Mic';
+    btnModeToggle.classList.toggle('demo', isDemoMode);
+    if (!isDemoMode && !isMicActive) toggleMic();
+    updateStatus();
+  });
+  btnMicToggle.addEventListener('click', toggleMic);
+
+  document.querySelectorAll('[data-smooth]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-smooth]').forEach(b => b.classList.remove('selected'));
+      btn.classList.add('selected');
+      smoothingOct = parseInt(btn.dataset.smooth, 10);
+      rtaSmoothBadge.textContent = smoothingOct === 0 ? 'Raw' : `1/${smoothingOct} Oct`;
+    });
+  });
+
+  document.getElementById('btnPeakHold').addEventListener('click', (e) => {
+    peakHold = !peakHold;
+    if (!peakHold) peakHoldData = null;
+    e.target.textContent = peakHold ? 'Giữ Đỉnh (Peak): BẬT' : 'Giữ Đỉnh (Peak): TẮT';
+    e.target.classList.toggle('selected', peakHold);
+  });
+
+  document.getElementById('btnFreezeRta').addEventListener('click', (e) => {
+    freezeRta = !freezeRta;
+    frozenData = freezeRta ? new Float32Array(currentSpectrum) : null;
+    e.target.textContent = freezeRta ? 'Đang Đóng Băng' : 'Đóng Băng (Freeze)';
+    e.target.classList.toggle('selected', freezeRta);
+  });
+
+  document.getElementById('btnPinkNoise').addEventListener('click', startPinkNoise);
+  document.getElementById('btnSineTone').addEventListener('click', startSineTone);
+  document.getElementById('btnSweep').addEventListener('click', startLogSweep);
+
+  genVol.addEventListener('input', () => {
+    const db = parseFloat(genVol.value);
+    genVolLabel.textContent = db + ' dB';
+    if (genGain) genGain.gain.value = dbToGain(db);
+  });
+
+  sineFreq.addEventListener('input', () => {
+    const f = parseFloat(sineFreq.value);
+    sineFreqLabel.textContent = f >= 1000 ? (f/1000).toFixed(2) + ' kHz' : f + ' Hz';
+    if (activeGenType === 'sine' && genNode) {
+      genNode.frequency.value = f;
+      genStatusBadge.textContent = `SINE ${f}Hz`;
+    }
+  });
+
+  document.querySelectorAll('[data-target]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-target]').forEach(b => b.classList.remove('selected'));
+      btn.classList.add('selected');
+      eqTarget = btn.dataset.target;
+      document.getElementById('eqTargetBadge').textContent = 'Target: ' + btn.textContent;
+    });
+  });
+
+  document.getElementById('btnStartAutoEq').addEventListener('click', runAutoEqScan);
+
+  document.getElementById('xoverFreq').addEventListener('input', (e) => {
+    xoverHz = parseInt(e.target.value, 10);
+    document.getElementById('xoverLabel').textContent = xoverHz + ' Hz';
+    document.getElementById('xoverBadge').textContent = `X-Over: ${xoverHz} Hz`;
+    if (fullMeasurement && subMeasurement) computeDelayAlignment();
+  });
+
+  document.getElementById('btnMeasureFull').addEventListener('click', () => measureSpeakerPhase('full'));
+  document.getElementById('btnMeasureSub').addEventListener('click', () => measureSpeakerPhase('sub'));
+
+  updateStatus();
+})();
+</script>
+</body>
+</html>

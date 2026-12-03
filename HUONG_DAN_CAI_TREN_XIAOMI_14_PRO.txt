@@ -1,0 +1,15 @@
+HƯỚNG DẪN TẠO FILE .APK VÀ CÀI LÊN XIAOMI 14 PRO
+=================================================
+
+CÁCH 1: TỰ ĐỘNG BUILD FILE .APK TRÊN GITHUB (KHÔNG CẦN CÀI ANDROID STUDIO - 2 PHÚT)
+1. Tạo 1 tài khoản/repository mới trên GitHub (ví dụ: acoustic-pro-rta).
+2. Giải nén file ZIP này và tải toàn bộ các thư mục/file bên trong (kể cả thư mục ẩn .github) lên repository đó.
+3. Vào tab "Actions" trên GitHub -> chọn workflow "Build AcousticPro RTA APK" -> nhấn "Run workflow".
+4. Chờ khoảng 1-2 phút cho build xong -> tải file "AcousticPro-RTA-Xiaomi14Pro-APK" (chứa file app-debug.apk).
+5. Chép file app-debug.apk vào Xiaomi 14 Pro, chạm vào file để cài đặt (cho phép "Cài đặt ứng dụng không rõ nguồn gốc" trong HyperOS nếu được hỏi) và cấp quyền Microphone khi mở app.
+
+CÁCH 2: BUILD BẰNG ANDROID STUDIO TRÊN MÁY TÍNH
+1. Giải nén file ZIP này.
+2. Mở Android Studio -> Open -> chọn thư mục vừa giải nén.
+3. Chờ Gradle Sync xong -> chọn menu Build -> Build Bundle(s) / APK(s) -> Build APK(s).
+4. Lấy file app-debug.apk trong thư mục app/build/outputs/apk/debug/ để cài lên Xiaomi 14 Pro.
